@@ -23,10 +23,12 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Install FFmpeg
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y ffmpeg
+      - name: Install FFmpeg and narration engine
+  run: |
+    sudo apt-get update
+    sudo apt-get install -y ffmpeg espeak-ng
+    which espeak-ng
+    espeak-ng --version
 
       - name: Install Python dependencies
         run: |
