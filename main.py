@@ -1,108 +1,175 @@
-
 import os
 import math
 import subprocess
 from PIL import Image, ImageDraw, ImageFont
 
-W, H = 720, 1280
+# Video settings
+WIDTH, HEIGHT = 720, 1280
 FPS = 15
-DURATION = 45
+DURATION = 60
+TOTAL_FRAMES = FPS * DURATION
 
-OUT = "biscuit_mochi_pancakes.mp4"
-os.makedirs("frames", exist_ok=True)
+CHARACTER_IMAGE = "file_00000000cea88211a6936a8c65871a2b.png"
+OUTPUT_VIDEO = "biscuit_mochi_pancakes.mp4"
 
-def font(size):
-    try:
-        return ImageFont.truetype(
-            "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
-            size
-        )
-    except:
-        return ImageFont.load_default()
-
-def centered(draw, text, y, f, fill):
-    box = draw.textbbox((0, 0), text, font=f)
-    x = (W - (box[2] - box[0])) // 2
-    draw.text((x, y), text, font=f, fill=fill)
-
-def cat(draw, x, y, color, name, hat=True):
-    # Body
-    draw.ellipse((x-85, y+70, x+85, y+260), fill=color)
-    # Head
-    draw.ellipse((x-105, y-70, x+105, y+140), fill=color)
-    # Ears
-    draw.polygon([(x-85,y-35),(x-95,y-130),(x-25,y-65)], fill=color)
-    draw.polygon([(x+85,y-35),(x+95,y-130),(x+25,y-65)], fill=color)
-    # Eyes
-    draw.ellipse((x-58,y-5,x-25,y+32), fill="black")
-    draw.ellipse((x+25,y-5,x+58,y+32), fill="black")
-    # Nose and smile
-    draw.ellipse((x-10,y+40,x+10,y+55), fill="#E8899A")
-    draw.arc((x-25,y+40,x+25,y+90), 0, 180, fill="black", width=4)
-    # Chef hat
-    if hat:
-        draw.rectangle((x-65,y-145,x+65,y-105), fill="white")
-        draw.ellipse((x-60,y-180,x+60,y-100), fill="white")
-    centered(draw, name, y+275, font(24), "white")
-
+# Recipe scenes and narration
 scenes = [
-    ("TODAY'S RECIPE", "FLUFFY PANCAKES", "Biscuit and Mochi are hungry!"),
-    ("STEP 1", "MIX THE BATTER", "Mix flour, milk, egg and sugar."),
-    ("STEP 2", "HEAT THE PAN", "Add a little butter to the pan."),
-    ("STEP 3", "POUR THE BATTER", "Cook until bubbles appear."),
-    ("STEP 4", "FLIP THE PANCAKE", "Flip carefully and cook the other side."),
-    ("READY!", "TIME TO EAT", "Add honey and enjoy your pancakes!")
+    ("Today, Biscuit and Mochi are making fluffy pancakes!", 
+     "Welcome to Biscuit and Mochi's kitchen! Today we are making fluffy pancakes."),
+    ("First, add one cup of flour.",
+     "First, add one cup of all purpose flour to a mixing bowl."),
+    ("Add milk, one egg, sugar and baking powder.",
+     "Now add milk, one egg, two tablespoons of sugar, and one teaspoon of baking powder."),
+    ("Mix everything until smooth.",
+     "Biscuit and Mochi mix everything together until the batter is smooth."),
+    ("Pour the batter into a warm pan.",
+     "Pour the pancake batter into a warm, lightly greased pan."),
+    ("Flip it when bubbles appear!",
+     "When bubbles appear on the surface, carefully flip the pancake."),
+    ("Stack, serve and enjoy!",
+     "Stack the fluffy pancakes, add your favorite toppings, and enjoy! Subscribe for more recipes.")
 ]
 
-def make_frame(index):
-    t = index / FPS
-    scene_index = min(int(t / (DURATION / len(scenes))), len(scenes)-1)
-    title, subtitle, instruction = scenes[scene_index]
+# Load character artwork
+if not os.path.exists(CHARACTER_IMAGE):
+    raise FileNotFoundError(f"Character image missing: {CHARACTER_IMAGE}")
 
-    img = Image.new("RGB", (W,H), "#F7DDBB")
-    d = ImageDraw.Draw(img)
+character = Image.open(CHARACTER_IMAGE).convert("RGBA")
+character.thumbnail((660, 760))
 
-    # Kitchen background
-    d.rectangle((0,0,W,800), fill="#F5D5B5")
-    d.rectangle((0,800,W,H), fill="#A96E49")
-    d.rectangle((70,150,650,520), fill="#FFF0D7")
-    d.rectangle((90,170,630,500), fill="#A9D7D8")
+# Font setup
+def get_font(size):
+    paths = [
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+        "/usr/share/fonts/truetype/liberation2/LiberationSans-Bold.ttf"
+    ]
+    for path in paths:
+        if os.path.exists(path):
+            return ImageFont.truetype(path, size)
+    return ImageFont.load_default()
 
-    # Characters with small movement
-    bounce = int(8 * math.sin(t * 4))
-    cat(d, 230, 650+bounce, "#D98742", "BISCUIT")
-    cat(d, 500, 650-bounce, "#FFF8EC", "MOCHI")
+title_font = get_font(44)
+caption_font = get_font(32)
 
-    # Cooking counter and pancake
-    d.rectangle((70,920,650,1020), fill="#D49A65")
-    d.ellipse((270,850,450,900), fill="#D5D5D5")
-    d.ellipse((290,845,430,895), fill="#E7B65B")
+def draw_centered_text(draw, text, y, font, fill, max_width=660):
+    words = text.split()
+    lines = []
+    line = ""
 
-    # Text panel
-    d.rounded_rectangle((35,35,685,130), radius=25, fill="#493126")
-    centered(d, title, 58, font(36), "white")
+    for word in words:
+        test = (line + " " + word).strip()
+        if draw.textbbox((0, 0), test, font=font)[2] <= max_width:
+            line = test
+        else:
+            if line:
+                lines.append(line)
+            line = word
 
-    centered(d, subtitle, 1060, font(35), "#493126")
+    if line:
+        lines.append(line)
 
-    d.rounded_rectangle((35,1120,685,1240), radius=25, fill="white")
-    centered(d, instruction, 1158, font(23), "#493126")
+    for line in lines:
+        box = draw.textbbox((0, 0), line, font=font)
+        x = (WIDTH - (box[2] - box[0])) // 2
+        draw.text((x, y), line, font=font, fill=fill,
+                  stroke_width=2, stroke_fill=(70, 40, 20))
+        y += font.size + 10
 
-    return img
+def make_frame(frame_number):
+    scene_index = min(frame_number // (FPS * 8), len(scenes) - 1)
+    caption, narration = scenes[scene_index]
 
-print("Creating Biscuit and Mochi's cooking video...")
+    # Warm kitchen background
+    frame = Image.new("RGB", (WIDTH, HEIGHT), (255, 235, 205))
+    draw = ImageDraw.Draw(frame)
 
-for i in range(FPS * DURATION):
-    frame = make_frame(i)
-    frame.save(f"frames/frame_{i:05d}.jpg", quality=85)
+    # Decorative kitchen
+    draw.rectangle((0, 0, WIDTH, 180), fill=(255, 210, 150))
+    draw.rectangle((0, 1040, WIDTH, HEIGHT), fill=(190, 125, 75))
+    draw.rectangle((0, 1060, WIDTH, 1080), fill=(240, 190, 120))
 
+    # Animated character bob
+    bob = int(10 * math.sin(frame_number * 0.12))
+    x = (WIDTH - character.width) // 2
+    y = 230 + bob
+
+    frame_rgba = frame.convert("RGBA")
+    frame_rgba.alpha_composite(character, (x, y))
+    frame = frame_rgba.convert("RGB")
+    draw = ImageDraw.Draw(frame)
+
+    # Channel title
+    draw_centered_text(
+        draw, "BISCUIT & MOCHI'S KITCHEN",
+        35, title_font, (120, 55, 20)
+    )
+
+    # Recipe caption panel
+    draw.rounded_rectangle(
+        (25, 930, WIDTH - 25, 1040),
+        radius=25, fill=(255, 250, 230),
+        outline=(180, 100, 40), width=4
+    )
+    draw_centered_text(
+        draw, caption, 950, caption_font, (90, 45, 20)
+    )
+
+    # Small animated sparkles
+    for i in range(8):
+        sx = 40 + ((frame_number * 7 + i * 83) % 640)
+        sy = 200 + ((i * 97) % 650)
+        draw.ellipse((sx, sy, sx + 8, sy + 8), fill=(255, 190, 40))
+
+    return frame
+
+# Generate silent video frames
+os.makedirs("frames", exist_ok=True)
+
+for frame_number in range(TOTAL_FRAMES):
+    frame = make_frame(frame_number)
+    frame.save(f"frames/frame_{frame_number:05d}.png")
+
+# Generate narration with offline text-to-speech
+audio_files = []
+
+for i, (caption, narration) in enumerate(scenes):
+    audio_path = f"voice_{i}.wav"
+    subprocess.run([
+        "espeak-ng",
+        "-v", "en",
+        "-s", "145",
+        "-w", audio_path,
+        narration
+    ], check=True)
+    audio_files.append(audio_path)
+
+# Combine narration WAV files
+import wave
+
+with wave.open(audio_files[0], "rb") as first:
+    params = first.getparams()
+
+with wave.open("narration.wav", "wb") as output:
+    output.setparams(params)
+    for audio_path in audio_files:
+        with wave.open(audio_path, "rb") as source:
+            output.writeframes(source.readframes(source.getnframes()))
+
+# Combine video and narration
 subprocess.run([
     "ffmpeg", "-y",
     "-framerate", str(FPS),
-    "-i", "frames/frame_%05d.jpg",
+    "-i", "frames/frame_%05d.png",
+    "-i", "narration.wav",
+    "-af", "apad",
+    "-t", str(DURATION),
     "-c:v", "libx264",
     "-pix_fmt", "yuv420p",
-    "-movflags", "+faststart",
-    OUT
+    "-c:a", "aac",
+    "-b:a", "128k",
+    "-shortest",
+    OUTPUT_VIDEO
 ], check=True)
 
-print("VIDEO CREATED:", OUT)
+print("Biscuit and Mochi video generated successfully!")
+
