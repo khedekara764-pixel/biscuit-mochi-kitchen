@@ -1,51 +1,35 @@
 
 name: Biscuit and Mochi Daily Shorts
-
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
   schedule:
-    - cron: "30 4 * * *" 
-
+    - cron: "30 4 * * *"
 permissions:
   contents: read
-
 jobs:
   create-short:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-
-      - name: Install FFmpeg and narration engine
-  run: |
-    sudo apt-get update
-    sudo apt-get install -y ffmpeg espeak-ng
-    which espeak-ng
-    espeak-ng --version
-
-      - name: Install Python dependencies
-        run: |
-          pip install -r requirements.txt
-
-      - name: Generate cartoon video
-        run: |
-          python main.py
-
-      - name: Save generated video
+      - name: Install tools
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg espeak-ng
+      - name: Verify narration
+        run: espeak-ng --version
+      - name: Install Python packages
+        run: pip install -r requirements.txt
+      - name: Generate video
+        run: python main.py
+      - name: Save video
         uses: actions/upload-artifact@v4
         with:
           name: biscuit-mochi-first-short
           path: biscuit_mochi_pancakes.mp4
           if-no-files-found: error
           retention-days: 7
-
-
-
           
