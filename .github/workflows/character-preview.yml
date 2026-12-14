@@ -1,0 +1,39 @@
+
+name: Cartoon Character Preview
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Pillow
+        run: pip install Pillow
+
+      - name: Generate character previews
+        run: python character_rig.py
+
+      - name: Upload character artwork
+        uses: actions/upload-artifact@v4
+        with:
+          name: messi-ronaldo-character-previews
+          path: |
+            messi_character.png
+            ronaldo_character.png
+            messi_*.png
+            ronaldo_*.png
+          retention-days: 7
