@@ -1,3 +1,4 @@
+
 name: Historical Video Generator
 
 on:
@@ -14,10 +15,24 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install FFmpeg and Hindi voice
+      - name: Install FFmpeg and Piper
         run: |
           sudo apt-get update
-          sudo apt-get install -y ffmpeg espeak-ng
+          sudo apt-get install -y ffmpeg
+          pip install -r requirements.txt
+
+      - name: Download Hindi Rohan voice
+        run: |
+          wget -O hi_IN-rohan-medium.onnx \
+            https://huggingface.co/rhasspy/piper-voices/resolve/main/hi/hi_IN/rohan/medium/hi_IN-rohan-medium.onnx
+          wget -O hi_IN-rohan-medium.onnx.json \
+            https://huggingface.co/rhasspy/piper-voices/resolve/main/hi/hi_IN/rohan/medium/hi_IN-rohan-medium.onnx.json
+
+      - name: Test Hindi neural voice
+        run: |
+          echo "नमस्कार। यह डॉक्टर द्वारकानाथ कोटणीस की कहानी है।" | \
+          piper --model hi_IN-rohan-medium.onnx \
+          --output_file rohan_test.wav
 
       - name: Generate historical video
         run: python history_video.py
@@ -27,4 +42,10 @@ jobs:
         with:
           name: Kotnis-Test-Video
           path: kotnis_test.mp4
+
+      - name: Save Hindi voice test
+        uses: actions/upload-artifact@v4
+        with:
+          name: Hindi-Voice-Test
+          path: rohan_test.wav
           
