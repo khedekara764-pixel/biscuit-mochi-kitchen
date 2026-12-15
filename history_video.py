@@ -1,61 +1,81 @@
 
+import glob
+import math
+import os
 import subprocess
-from pathlib import Path
 import wave
 
-IMAGE = "kotnis_poster.png"
-STORY = "kotnis_story.txt"
+STORY_FILE = "kotnis_story.txt"
 MODEL = "hi_IN-rohan-medium.onnx"
-AUDIO = "kotnis_voice.wav"
-OUTPUT = "kotnis_test.mp4"
+OUTPUT_AUDIO = "narration.wav"
+OUTPUT_VIDEO = "kotnis_test.mp4"
 
-for file in [IMAGE, STORY, MODEL, MODEL + ".json"]:
-    if not Path(file).exists():
-        raise FileNotFoundError(f"Missing file: {file}")
+# Read Hindi documentary narration
+with open(STORY_FILE, "r", encoding="utf-8") as f:
+    story = f.read().strip()
 
-narration = Path(STORY).read_text(encoding="utf-8").strip()
+if not story:
+    raise ValueError("Narration file is empty.")
 
-if not narration:
-    raise ValueError("Narration file is empty")
-
-# Generate Hindi neural narration
+# Generate natural Hindi narration with Piper
 subprocess.run(
-    ["piper", "--model", MODEL, "--output_file", AUDIO],
-    input=narration.encode("utf-8"),
+    [
+        "piper",
+        "--model", MODEL,
+        "--output_file", OUTPUT_AUDIO
+    ],
+    input=story,
+    text=True,
     check=True
 )
 
-# Detect exact narration duration
-with wave.open(AUDIO, "rb") as audio:
+# Measure narration duration
+with wave.open(OUTPUT_AUDIO, "rb") as audio:
     duration = audio.getnframes() / audio.getframerate()
 
-# Create video with matching duration
-fps = 24
-frames = int(duration * fps) + 1
+print("Narration duration:", round(duration, 2), "seconds")
 
+# Find downloaded historical images
+images = sorted(glob.glob("assets/*.jpg"))
+
+if not images:
+    raise FileNotFoundError("No JPG images found inside assets folder.")
+
+print("Images found:", len(images))
+
+# Each image gets an equal share of the narration
+frames_per_image = math.ceil((duration / len(images)) * 30)
+
+# Cinematic slideshow with slow zoom and pan
 video_filter = (
-    "scale=2200:-1,"
-    f"zoompan=z='min(zoom+0.00015,1.12)':"
+    "scale=1920:1080:force_original_aspect_ratio=increase,"
+    "crop=1920:1080,"
+    f"zoompan=z='min(zoom+0.0005,1.08)':"
     "x='iw/2-(iw/zoom/2)':"
     "y='ih/2-(ih/zoom/2)':"
-    f"d={frames}:s=1920x1080:fps={fps},"
+    f"d={frames_per_image}:"
+    "s=1920x1080:fps=30,"
     "format=yuv420p"
 )
 
-subprocess.run([
+command = [
     "ffmpeg", "-y",
-    "-loop", "1",
-    "-i", IMAGE,
-    "-i", AUDIO,
+    "-framerate", "1",
+    "-pattern_type", "glob",
+    "-i", "assets/*.jpg",
+    "-i", OUTPUT_AUDIO,
     "-vf", video_filter,
-    "-c:v", "libx264",
-    "-preset", "ultrafast",
-    "-crf", "20",
-    "-c:a", "aac",
-    "-b:a", "160k",
     "-t", str(duration),
-    "-shortest",
-    OUTPUT
-], check=True)
+    "-c:v", "libx264",
+    "-preset", "veryfast",
+    "-crf", "21",
+    "-c:a", "aac",
+    "-b:a", "192k",
+    "-pix_fmt", "yuv420p",
+    "-movflags", "+faststart",
+    OUTPUT_VIDEO
+]
 
-print(f"Video created successfully: {duration:.1f} seconds")
+subprocess.run(command, check=True)
+
+print("Video created:", OUTPUT_VIDEO)
