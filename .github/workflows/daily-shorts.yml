@@ -15,10 +15,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install FFmpeg and Piper
+      - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y ffmpeg
+          sudo apt-get install -y ffmpeg espeak-ng
           pip install -r requirements.txt
 
       - name: Download Hindi Rohan voice
@@ -28,7 +28,7 @@ jobs:
           wget -O hi_IN-rohan-medium.onnx.json \
             https://huggingface.co/rhasspy/piper-voices/resolve/main/hi/hi_IN/rohan/medium/hi_IN-rohan-medium.onnx.json
 
-      - name: Test Hindi neural voice
+      - name: Generate Hindi voice sample
         run: |
           echo "नमस्कार। यह डॉक्टर द्वारकानाथ कोटणीस की कहानी है।" | \
           piper --model hi_IN-rohan-medium.onnx \
@@ -37,13 +37,13 @@ jobs:
       - name: Generate historical video
         run: python history_video.py
 
-      - name: Save generated video
+      - name: Save video
         uses: actions/upload-artifact@v4
         with:
           name: Kotnis-Test-Video
           path: kotnis_test.mp4
 
-      - name: Save Hindi voice test
+      - name: Save Hindi voice sample
         uses: actions/upload-artifact@v4
         with:
           name: Hindi-Voice-Test
