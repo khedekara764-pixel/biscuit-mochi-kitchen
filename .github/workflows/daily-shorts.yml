@@ -34,6 +34,9 @@ jobs:
           piper --model hi_IN-rohan-medium.onnx \
           --output_file rohan_test.wav
 
+      - name: Download historical images
+        run: python download_images.py
+
       - name: Generate historical video
         run: python history_video.py
 
@@ -48,4 +51,13 @@ jobs:
         with:
           name: Hindi-Voice-Test
           path: rohan_test.wav
+
+      - name: Save historical images and credits
+        uses: actions/upload-artifact@v4
+        with:
+          name: Historical-Images
+          path: |
+            assets/
+            image_credits.json
+          if-no-files-found: warn
           
