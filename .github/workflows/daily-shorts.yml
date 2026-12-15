@@ -14,10 +14,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install FFmpeg
+      - name: Install FFmpeg and Hindi voice
         run: |
           sudo apt-get update
-          sudo apt-get install -y ffmpeg
+          sudo apt-get install -y ffmpeg espeak-ng
 
       - name: Generate historical video
         run: python history_video.py
@@ -27,3 +27,4 @@ jobs:
         with:
           name: Kotnis-Test-Video
           path: kotnis_test.mp4
+          
